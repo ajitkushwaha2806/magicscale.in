@@ -13,21 +13,21 @@ const SERVICES = [
   {
     id: "onboarding",
     label: "New Outlet Onboarding & Setup",
-    desc: "Zomato, Swiggy, Toing & Ownly registration, menu & live launch",
+    desc: "Zomato, Swiggy, Toing & Ownly setup",
     icon: Store,
     hasPlatforms: true,
   },
   {
     id: "menu-setup",
     label: "Menu Setup & Optimization",
-    desc: "Menu structuring, pricing, combos & catalog setup across platforms",
+    desc: "Menu pricing, combos & catalog setup",
     icon: UtensilsCrossed,
     hasPlatforms: true,
   },
   {
     id: "account-handling",
     label: "Account Handling & Growth",
-    desc: "Dedicated manager for ads, discounts, ratings & daily order growth",
+    desc: "Ads, ratings & daily order growth",
     icon: TrendingUp,
     hasPlatforms: false,
   },
@@ -312,7 +312,7 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Biryani Blues / Fatkong"
+                      placeholder="e.g. Biryani Blues"
                       value={formData.restaurantName}
                       onChange={(e) => setFormData({ ...formData, restaurantName: e.target.value })}
                       className="w-full h-10 pl-9 pr-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 focus:bg-white focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-zinc-900 dark:text-white font-medium transition-colors"
@@ -330,7 +330,7 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Rahul Sharma"
+                      placeholder="e.g. Rahul"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       className="w-full h-10 pl-9 pr-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 focus:bg-white focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-zinc-900 dark:text-white font-medium transition-colors"
@@ -349,7 +349,7 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                       type="tel"
                       required
                       maxLength={10}
-                      placeholder="10-digit WhatsApp number"
+                      placeholder="10-digit number"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "") })}
                       className="w-full h-10 pl-9 pr-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 focus:bg-white focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-zinc-900 dark:text-white font-medium transition-colors"
@@ -366,7 +366,7 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                     <MapPin className="w-4 h-4 text-zinc-400 absolute left-3 top-3 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="e.g. Mumbai, Delhi NCR, Bangalore"
+                      placeholder="e.g. Delhi"
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       className="w-full h-10 pl-9 pr-3 text-sm rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 focus:bg-white focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-zinc-900 dark:text-white font-medium transition-colors"
@@ -380,9 +380,6 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                     <label className="text-xs font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-wide">
                       Requirement *
                     </label>
-                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400">
-                      Select your goal
-                    </span>
                   </div>
 
                   {/* Clean Interactive Tiles with Integrated Platform Selectors */}
@@ -453,9 +450,6 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
                               <div className="flex items-center justify-between mb-2">
                                 <span className="text-[11px] font-bold text-green-900 dark:text-green-300 uppercase tracking-wide">
                                   Select Platform(s):
-                                </span>
-                                <span className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-                                  Tap to toggle
                                 </span>
                               </div>
 
