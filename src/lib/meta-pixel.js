@@ -1,5 +1,7 @@
 "use client";
 
+import { capturePostHogEvent } from "@/lib/posthog";
+
 export function generateEventId(prefix = "evt") {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
     return `${prefix}_${crypto.randomUUID()}`;
@@ -54,6 +56,13 @@ export function trackMetaEvent(
     }
   } catch (err) {
     console.warn("Meta Pixel track error:", err);
+  }
+
+  if (eventName !== "PageView") {
+    capturePostHogEvent(eventName, {
+      ...customData,
+      event_id: finalEventId,
+    });
   }
 
   if (sendCapi) {

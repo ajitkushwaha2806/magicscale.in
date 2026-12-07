@@ -6,6 +6,7 @@ import { toast } from "react-hot-toast";
 import { Store, UtensilsCrossed, TrendingUp, User, Phone, MapPin, CheckCircle2, Loader2, Sparkles, ArrowRight, ShieldCheck, Send, Lock } from "lucide-react";
 import { useRegistration } from "@/hooks/useRegistration";
 import { trackMetaEvent } from "@/lib/meta-pixel";
+import { capturePostHogEvent, identifyPostHogUser } from "@/lib/posthog";
 
 const STORAGE_KEY = "magicscale_enquiry_progress";
 
@@ -173,6 +174,23 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
       }
 
       await res.json();
+
+      identifyPostHogUser(cleanPhone, {
+        name: formData.name?.trim() || "",
+        phone: cleanPhone,
+        restaurant_name: formData.restaurantName?.trim() || "",
+        city: formData.city?.trim() || "",
+      });
+
+      capturePostHogEvent("enquiry_submitted", {
+        restaurant_name: formData.restaurantName?.trim() || "",
+        city: formData.city?.trim() || "",
+        requirement: fullServiceRequirement,
+        service_id: serviceObj.id,
+        platforms: serviceObj.hasPlatforms ? platforms : [],
+        has_plan: Boolean(selectedPlan),
+        plan_id: selectedPlan?._id || "website-enquiry",
+      });
 
       if (selectedPlan) {
         trackMetaEvent(

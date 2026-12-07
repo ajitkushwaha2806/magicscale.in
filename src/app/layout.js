@@ -4,6 +4,7 @@ import Providers from "@/providers";
 import { Poppins } from "next/font/google";
 import AppShell from "@/components/global/AppShell";
 import MetaPixel from "@/components/analytics/MetaPixel";
+import PostHogProvider from "@/components/analytics/PostHogProvider";
 
 const poppins = Poppins({
   subsets: ["latin"],
@@ -113,9 +114,11 @@ export default function RootLayout({ children }) {
             pixelId={process.env.META_PIXEL_ID || process.env.NEXT_PUBLIC_META_PIXEL_ID}
           />
         </Suspense>
-        <Providers>
-          <AppShell>{children}</AppShell>
-        </Providers>
+        <PostHogProvider>
+          <Providers>
+            <AppShell>{children}</AppShell>
+          </Providers>
+        </PostHogProvider>
       </body>
     </html>
   );
