@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import AuditHero from "@/components/audit/AuditHero";
 import AuditSuccessStory from "@/components/audit/AuditSuccessStory";
 import ZomatoOutlets from "@/components/general/ZomatoOutlets";
-import { trackMetaEvent } from "@/lib/meta-pixel";
 import { ArrowRight, Zap } from "lucide-react";
 
 // Code-split below-the-fold and modal bundles
@@ -18,13 +17,6 @@ export default function AuditPageClient() {
   const [modalOpen, setModalOpen] = useState(false);
 
   const handleOpenModal = () => {
-    trackMetaEvent("InitiateCheckout", {
-      content_name: "Free 3-Dish Menu Preview",
-      content_category: "menu_audit",
-      content_ids: ["free-menu-audit"],
-      value: 0,
-      currency: "INR",
-    });
     setModalOpen(true);
   };
 

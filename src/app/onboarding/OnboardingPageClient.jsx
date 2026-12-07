@@ -152,22 +152,30 @@ export default function OnboardingPageClient() {
   const [modalPlan, setModalPlan] = useState(null);
 
   const openEnquirySheet = () => {
-    trackMetaEvent("Contact", {
-      content_name: "Talk to Onboarding Expert",
-      content_category: "onboarding",
-    });
+    const key = "meta_contact_onboarding_tracked";
+    if (typeof sessionStorage === "undefined" || !sessionStorage.getItem(key)) {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, "1");
+      trackMetaEvent("Contact", {
+        content_name: "Talk to Onboarding Expert",
+        content_category: "onboarding",
+      });
+    }
     setModalPlan(null);
     setDemoModalOpen(true);
   };
 
   const openPaymentSheet = () => {
-    trackMetaEvent("InitiateCheckout", {
-      content_name: "All-in-One 4-Platform Onboarding",
-      content_category: "onboarding",
-      content_ids: ["platform-onboarding"],
-      value: 5999,
-      currency: "INR",
-    });
+    const key = "meta_ic_onboarding_tracked";
+    if (typeof sessionStorage === "undefined" || !sessionStorage.getItem(key)) {
+      if (typeof sessionStorage !== "undefined") sessionStorage.setItem(key, "1");
+      trackMetaEvent("InitiateCheckout", {
+        content_name: "All-in-One 4-Platform Onboarding",
+        content_category: "onboarding",
+        content_ids: ["platform-onboarding"],
+        value: 5999,
+        currency: "INR",
+      });
+    }
     setModalPlan(PLANS["platform-onboarding"]);
     setDemoModalOpen(true);
   };

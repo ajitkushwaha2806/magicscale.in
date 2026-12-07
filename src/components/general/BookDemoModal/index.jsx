@@ -17,6 +17,20 @@ const SERVICES = [
     icon: Store,
     hasPlatforms: true,
   },
+  {
+    id: "menu-setup",
+    label: "Menu Setup & Optimization",
+    desc: "Menu structuring, pricing, combos & catalog setup across platforms",
+    icon: UtensilsCrossed,
+    hasPlatforms: true,
+  },
+  {
+    id: "account-handling",
+    label: "Account Handling & Growth",
+    desc: "Dedicated manager for ads, discounts, ratings & daily order growth",
+    icon: TrendingUp,
+    hasPlatforms: false,
+  },
 ];
 
 export default function BookDemoModal({ open, onOpenChange, selectedPlan = null }) {
@@ -205,8 +219,6 @@ export default function BookDemoModal({ open, onOpenChange, selectedPlan = null 
         {
           content_name: fullServiceRequirement,
           content_category: isOnboardingPage ? "onboarding" : "menu_audit",
-          value: 0,
-          currency: "INR",
         },
         {
           userData: {

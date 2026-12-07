@@ -51,7 +51,7 @@ const leadSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["NEW", "CONTACTED", "CALLBACK", "CALL_DONE", "QUALIFIED", "CONVERTED", "NOT_INTERESTED"],
+      enum: ["NEW", "CONTACTED", "CALLBACK", "RNR", "CALL_DONE", "QUALIFIED", "CONVERTED", "NOT_INTERESTED"],
       default: "NEW"
     },
     waMessaged: {

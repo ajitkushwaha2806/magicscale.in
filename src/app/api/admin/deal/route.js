@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import dbConnect from "@/lib/db-connect";
 import { Lead } from "@/models/Lead";
 import { Registration } from "@/models/Registration";
+import { sendMetaCapiEvent } from "@/lib/meta-capi";
 
 export async function POST(req) {
   try {
@@ -49,28 +50,81 @@ export async function POST(req) {
     }
 
     let purchaseCapiResult = null;
+    const customerRecord = lead || registration;
+
+    const prevReceived = lead
+      ? Number(lead.receivedAmount) ||
+        (Array.isArray(lead.payments)
+          ? lead.payments
+              .filter((p) => p.status === "SUCCESS")
+              .reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
+          : 0)
+      : Number(registration?.receivedAmount) || 0;
+
+    const incrementalPayment = numericReceived - prevReceived;
+    const paymentId = `pay_${customerRecord._id}_${Date.now()}`;
+
+    if (incrementalPayment > 0) {
+      const fbcVal =
+        lead?.fbc ||
+        (lead?.fbclid
+          ? `fb.1.${new Date(lead.createdAt || Date.now()).getTime()}.${lead.fbclid}`
+          : undefined);
+      const rawSourceUrl = lead?.landingPage || "";
+      const eventSourceUrl =
+        rawSourceUrl.startsWith("https://") && !rawSourceUrl.includes("localhost")
+          ? rawSourceUrl
+          : "https://magicscale.in";
+
+      const capiRes = await sendMetaCapiEvent({
+        eventName: "Purchase",
+        eventId: paymentId,
+        eventSourceUrl,
+        customData: {
+          value: incrementalPayment,
+          currency: "INR",
+          order_id: paymentId,
+          content_name:
+            customerRecord.dailyOrders ||
+            customerRecord.restaurantName ||
+            customerRecord.businessName ||
+            "MagicScale Service",
+          content_category: customerRecord.planId || "crm_conversion",
+          content_ids: [customerRecord.planId || "crm-deal"],
+          content_type: "product",
+        },
+        userData: {
+          name: customerRecord.name,
+          phone: customerRecord.phone,
+          email: customerRecord.email,
+          city: customerRecord.city,
+          externalId: String(customerRecord._id),
+          fbp: lead?.fbp || undefined,
+          fbc: fbcVal,
+          clientIp: lead?.clientIp || undefined,
+          clientUserAgent: lead?.clientUserAgent || undefined,
+        },
+      });
+
+      const capiOk = Boolean(capiRes?.events_received);
+      purchaseCapiResult = {
+        success: capiOk,
+        value: incrementalPayment,
+        currency: "INR",
+        eventId: paymentId,
+        ...capiRes,
+      };
+    }
 
     // 1. Process Lead if exists
     if (lead) {
-      const prevReceived = Number(lead.receivedAmount) || (
-        Array.isArray(lead.payments)
-          ? lead.payments.filter(p => p.status === "SUCCESS").reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
-          : 0
-      );
-
-      const incrementalPayment = numericReceived - prevReceived;
-
-      // Deal value and pending amount are tracked STRICTLY internally in CRM database
-      // NEVER send deal amount to Meta - only send actual received cash
       lead.dealValue = numericDeal;
       lead.receivedAmount = numericReceived;
       lead.pendingAmount = numericPending;
       lead.chaseDate = parsedChaseDate;
       lead.dealStatus = targetStatus;
 
-      // If new money received, record payment and fire Meta Purchase for actual sales only
       if (incrementalPayment > 0) {
-        const paymentId = `pay_${lead._id}_${Date.now()}`;
         lead.payments = lead.payments || [];
         lead.payments.push({
           paymentId,
@@ -80,8 +134,17 @@ export async function POST(req) {
           paymentMethod: "Direct / Admin",
           transactionRef: "",
           notes: "Updated from Admin Deal",
-          metaEventSent: false,
+          metaEventSent: Boolean(purchaseCapiResult?.success),
           metaEventId: paymentId,
+        });
+
+        lead.metaEvents = lead.metaEvents || [];
+        lead.metaEvents.push({
+          eventName: "Purchase",
+          eventId: paymentId,
+          sentAt: new Date(),
+          value: incrementalPayment,
+          status: purchaseCapiResult?.success ? "SENT" : "FAILED",
         });
 
         if (targetStatus === "WON") {
@@ -103,6 +166,27 @@ export async function POST(req) {
       registration.pendingAmount = numericPending;
       registration.chaseDate = parsedChaseDate;
       registration.dealStatus = targetStatus;
+
+      if (incrementalPayment > 0 && !lead) {
+        registration.payments = registration.payments || [];
+        registration.payments.push({
+          paymentId,
+          amount: incrementalPayment,
+          paymentDate: new Date(),
+          metaEventSent: Boolean(purchaseCapiResult?.success),
+          metaEventId: paymentId,
+        });
+
+        registration.metaEvents = registration.metaEvents || [];
+        registration.metaEvents.push({
+          eventName: "Purchase",
+          eventId: paymentId,
+          sentAt: new Date(),
+          value: incrementalPayment,
+          status: purchaseCapiResult?.success ? "SENT" : "FAILED",
+        });
+      }
+
       if (targetStatus === "WON") {
         registration.status = "CONVERTED";
       }

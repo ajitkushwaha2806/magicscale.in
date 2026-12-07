@@ -79,6 +79,11 @@ export async function POST(req) {
       // Fire server-side Purchase event for Meta CAPI (deduplicated with browser purchase_<orderId>)
       const forwardedFor = req.headers.get("x-forwarded-for");
       const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : undefined;
+      const cookieHeader = req.headers.get("cookie") || "";
+      const parseCookie = (cname) => {
+        const m = cookieHeader.match(new RegExp("(^|;\\s*)" + cname + "=([^;]*)"));
+        return m ? decodeURIComponent(m[2]) : undefined;
+      };
       await sendMetaCapiEvent({
         eventName: "Purchase",
         eventId: `purchase_${registration.orderId}`,
@@ -95,6 +100,9 @@ export async function POST(req) {
           phone: registration.phone,
           email: registration.email,
           city: registration.city,
+          externalId: String(registration._id),
+          fbp: parseCookie("_fbp"),
+          fbc: parseCookie("_fbc"),
           clientIp,
           clientUserAgent: req.headers.get("user-agent") || undefined,
         },

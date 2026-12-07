@@ -1,18 +1,37 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 
+const DEFAULT_PIXEL_ID = "1165722612645475";
+
 export default function MetaPixel({ pixelId }) {
+  const activePixelId = pixelId || DEFAULT_PIXEL_ID;
   const pathname = usePathname();
-  const lastTrackedPath = useRef(null);
+  const [pixelReady, setPixelReady] = useState(() =>
+    typeof window !== "undefined" ? Boolean(window.fbq?.loaded) : false
+  );
 
   useEffect(() => {
-    if (!pixelId || !pathname) return;
-    if (lastTrackedPath.current === pathname) return;
-    lastTrackedPath.current = pathname;
+    if (typeof window !== "undefined" && window.fbq?.loaded) {
+      setPixelReady(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activePixelId || !pathname || !pixelReady || typeof window === "undefined") return;
+
+    const now = Date.now();
+    if (
+      window.__metaLastTrackedPath === pathname &&
+      now - (window.__metaLastTrackedAt || 0) < 3000
+    ) {
+      return;
+    }
+    window.__metaLastTrackedPath = pathname;
+    window.__metaLastTrackedAt = now;
 
     // 1. PageView (deduplicated between browser pixel + CAPI)
     trackMetaEvent("PageView");
@@ -24,8 +43,6 @@ export default function MetaPixel({ pixelId }) {
         content_category: "menu_audit",
         content_ids: ["free-menu-audit"],
         content_type: "product",
-        value: 0,
-        currency: "INR",
       });
     } else if (pathname === "/onboarding") {
       trackMetaEvent("ViewContent", {
@@ -37,15 +54,18 @@ export default function MetaPixel({ pixelId }) {
         currency: "INR",
       });
     }
-  }, [pathname, pixelId]);
+  }, [pathname, activePixelId, pixelReady]);
 
-  if (!pixelId) return null;
+  if (!activePixelId) return null;
 
   return (
     <>
       <Script
         id="meta-pixel-base"
         strategy="afterInteractive"
+        onReady={() => {
+          setPixelReady(true);
+        }}
         dangerouslySetInnerHTML={{
           __html: `
             !function(f,b,e,v,n,t,s)
@@ -56,7 +76,10 @@ export default function MetaPixel({ pixelId }) {
             t.src=v;s=b.getElementsByTagName(e)[0];
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
-            fbq('init', '${pixelId}');
+            if(!window.__metaPixelInited){
+              window.__metaPixelInited=true;
+              fbq('init', '${activePixelId}');
+            }
           `,
         }}
       />
@@ -65,7 +88,7 @@ export default function MetaPixel({ pixelId }) {
           height="1"
           width="1"
           style={{ display: "none" }}
-          src={`https://www.facebook.com/tr?id=${pixelId}&ev=PageView&noscript=1`}
+          src={`https://www.facebook.com/tr?id=${activePixelId}&ev=PageView&noscript=1`}
           alt=""
         />
       </noscript>

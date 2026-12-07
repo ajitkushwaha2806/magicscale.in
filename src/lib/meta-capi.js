@@ -21,6 +21,7 @@ export function buildMetaUserData({
   phone,
   name,
   city,
+  externalId,
   clientIp,
   clientUserAgent,
   fbp,
@@ -45,6 +46,9 @@ export function buildMetaUserData({
 
   const hashedCity = sha256(city);
   if (hashedCity) userData.ct = [hashedCity];
+
+  const hashedExternalId = sha256(externalId);
+  if (hashedExternalId) userData.external_id = [hashedExternalId];
 
   userData.country = [sha256("in")];
 

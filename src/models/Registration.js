@@ -51,7 +51,7 @@ const registrationSchema = new mongoose.Schema(
     remarks: String,
     status: {
       type: String,
-      enum: ["NEW", "CALLBACK", "CALL_DONE", "CONVERTED", "NOT_INTERESTED"],
+      enum: ["NEW", "CALLBACK", "RNR", "CALL_DONE", "CONVERTED", "NOT_INTERESTED"],
       default: "NEW"
     },
     waMessaged: {

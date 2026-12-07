@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { format } from "date-fns";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 
 export default function AdminDashboard() {
   const [data, setData] = useState({ items: [], totalRecords: 0, totalPages: 1, currentPage: 1 });
@@ -223,10 +224,8 @@ export default function AdminDashboard() {
               <SelectContent className="rounded-md shadow-xl border-zinc-200 dark:border-zinc-800 z-[100] bg-white dark:bg-zinc-900">
                 <SelectItem value="ALL" className="font-semibold text-xs cursor-pointer">All Status</SelectItem>
                 <SelectItem value="NEW" className="font-semibold text-xs text-blue-600 cursor-pointer">NEW</SelectItem>
-                <SelectItem value="CONTACTED" className="font-semibold text-xs text-indigo-600 cursor-pointer">CONTACTED</SelectItem>
                 <SelectItem value="CALLBACK" className="font-semibold text-xs text-purple-600 cursor-pointer">CALLBACK</SelectItem>
-                <SelectItem value="CALL_DONE" className="font-semibold text-xs text-cyan-600 cursor-pointer">CALL DONE</SelectItem>
-                <SelectItem value="QUALIFIED" className="font-semibold text-xs text-emerald-600 cursor-pointer">QUALIFIED</SelectItem>
+                <SelectItem value="RNR" className="font-semibold text-xs text-orange-600 cursor-pointer">RNR</SelectItem>
                 <SelectItem value="CONVERTED" className="font-semibold text-xs text-green-600 cursor-pointer">CONVERTED</SelectItem>
                 <SelectItem value="NOT_INTERESTED" className="font-semibold text-xs text-rose-600 cursor-pointer">NOT INTERESTED</SelectItem>
               </SelectContent>
@@ -406,18 +405,6 @@ export default function AdminDashboard() {
           }}
           onSaved={() => {
             fetchData();
-            // Also update the currently open modal lead with freshest data
-            if (dealModalLead) {
-              const targetId = dealModalLead.registrationId || dealModalLead.leadId;
-              fetch(`/api/admin/data?page=${currentPage}&limit=${itemsPerPage}&search=${encodeURIComponent(searchTerm)}&status=${encodeURIComponent(statusFilter)}&type=${encodeURIComponent(typeFilter)}&date=${encodeURIComponent(dateFilter)}`)
-                .then(r => r.json())
-                .then(res => {
-                  if (res?.data?.items) {
-                    const fresh = res.data.items.find(i => (i.registrationId || i.leadId) === targetId);
-                    if (fresh) setDealModalLead(fresh);
-                  }
-                }).catch(() => {});
-            }
           }}
         />
       </main>
@@ -429,7 +416,17 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
   const [localRemark, setLocalRemark] = useState(item.remarks || "");
   const isChanged = localRemark !== (item.remarks || "");
   const [callbackModalOpen, setCallbackModalOpen] = useState(false);
+  const [pendingCallbackStatus, setPendingCallbackStatus] = useState(
+    item.status === "RNR" ? "RNR" : "CALLBACK"
+  );
   const [callbackDate, setCallbackDate] = useState(item.callbackDate ? new Date(item.callbackDate) : null);
+  const [callbackTime, setCallbackTime] = useState(() => {
+    if (!item.callbackDate) return "11:00";
+    const d = new Date(item.callbackDate);
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${hh}:${mm}`;
+  });
 
   const targetId = item.registrationId || item.leadId;
   const targetType = item.registrationId ? "registration" : "lead";
@@ -457,8 +454,12 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
   };
 
   const handleStatusChange = (val) => {
-    if (val === "CALLBACK") {
+    if (val === "CALLBACK" || val === "RNR") {
+      setPendingCallbackStatus(val);
       setCallbackModalOpen(true);
+    } else if (val === "CONVERTED") {
+      onSaveStatus(targetId, targetType, "CONVERTED");
+      onOpenDealModal(item);
     } else {
       onSaveStatus(targetId, targetType, val);
     }
@@ -466,7 +467,14 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
 
   const handleCallbackSave = () => {
     if (!callbackDate) return toast.error("Please select a follow-up date!");
-    onSaveStatus(targetId, targetType, "CALLBACK", callbackDate);
+    const combined = new Date(callbackDate);
+    if (callbackTime) {
+      const [hours, minutes] = callbackTime.split(":").map(Number);
+      if (!Number.isNaN(hours) && !Number.isNaN(minutes)) {
+        combined.setHours(hours, minutes, 0, 0);
+      }
+    }
+    onSaveStatus(targetId, targetType, pendingCallbackStatus, combined);
     setCallbackModalOpen(false);
   };
 
@@ -474,6 +482,7 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
     NEW: "bg-blue-600 text-white",
     CONTACTED: "bg-indigo-600 text-white",
     CALLBACK: "bg-purple-600 text-white",
+    RNR: "bg-orange-600 text-white",
     CALL_DONE: "bg-cyan-600 text-white",
     QUALIFIED: "bg-emerald-600 text-white",
     CONVERTED: "bg-green-600 text-white",
@@ -658,22 +667,29 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
             </SelectTrigger>
             <SelectContent className="rounded-md shadow-xl border-zinc-200 dark:border-zinc-800 z-[100] bg-white dark:bg-zinc-900">
               <SelectItem value="NEW" className="font-semibold text-xs text-blue-600 cursor-pointer">NEW</SelectItem>
-              <SelectItem value="CONTACTED" className="font-semibold text-xs text-indigo-600 cursor-pointer">CONTACTED</SelectItem>
               <SelectItem value="CALLBACK" className="font-semibold text-xs text-purple-600 cursor-pointer">CALLBACK</SelectItem>
-              <SelectItem value="CALL_DONE" className="font-semibold text-xs text-cyan-600 cursor-pointer">CALL DONE</SelectItem>
-              <SelectItem value="QUALIFIED" className="font-semibold text-xs text-emerald-600 cursor-pointer">QUALIFIED</SelectItem>
+              <SelectItem value="RNR" className="font-semibold text-xs text-orange-600 cursor-pointer">RNR</SelectItem>
               <SelectItem value="CONVERTED" className="font-semibold text-xs text-green-600 cursor-pointer">CONVERTED</SelectItem>
               <SelectItem value="NOT_INTERESTED" className="font-semibold text-xs text-rose-600 cursor-pointer">NOT INTERESTED</SelectItem>
             </SelectContent>
           </Select>
           
-          {item.status === "CALLBACK" && (
+          {(item.status === "CALLBACK" || item.status === "RNR") && (
             <button 
-              onClick={() => setCallbackModalOpen(true)}
-              className="text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 px-2 py-0.5 rounded-md border border-purple-200 flex items-center gap-1 w-fit"
+              onClick={() => {
+                setPendingCallbackStatus(item.status);
+                setCallbackModalOpen(true);
+              }}
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 w-fit ${
+                item.status === "RNR"
+                  ? "text-orange-700 bg-orange-50 hover:bg-orange-100 border-orange-200"
+                  : "text-purple-700 bg-purple-50 hover:bg-purple-100 border-purple-200"
+              }`}
             >
               <CalendarIcon className="w-3 h-3" />
-              {item.callbackDate ? new Date(item.callbackDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : "Set Date"}
+              {item.callbackDate
+                ? `${new Date(item.callbackDate).toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${new Date(item.callbackDate).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`
+                : "Set Date & Time"}
             </button>
           )}
         </div>
@@ -704,9 +720,11 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
         <Dialog open={callbackModalOpen} onOpenChange={setCallbackModalOpen}>
           <DialogContent className="sm:max-w-[400px] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl rounded-md z-[200]">
             <DialogHeader className="border-b border-zinc-100 dark:border-zinc-800 pb-3">
-              <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-white">Set Follow-up Callback</DialogTitle>
+              <DialogTitle className="text-lg font-bold text-zinc-900 dark:text-white">
+                {pendingCallbackStatus === "RNR" ? "RNR — Set Callback Date & Time" : "Set Follow-up Callback"}
+              </DialogTitle>
               <DialogDescription className="text-xs text-zinc-500 mt-1">
-                Select callback date for <strong className="text-zinc-900 dark:text-white">{item.name}</strong> ({restaurantName}).
+                Select callback date and time for <strong className="text-zinc-900 dark:text-white">{item.name}</strong> ({restaurantName}).
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-3 py-4">
@@ -724,18 +742,35 @@ function TableRow({ item, todayStr, savingRemark, onSaveRemark, savingStatus, on
                     mode="single"
                     selected={callbackDate}
                     onSelect={setCallbackDate}
+                    disabled={(date) => {
+                      const today = new Date();
+                      today.setHours(0, 0, 0, 0);
+                      return date < today;
+                    }}
                     initialFocus
                     className="bg-white dark:bg-zinc-900"
                   />
                 </PopoverContent>
               </Popover>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                  Callback Time
+                </label>
+                <input
+                  type="time"
+                  value={callbackTime}
+                  onChange={(e) => setCallbackTime(e.target.value)}
+                  className="w-full border border-zinc-200 dark:border-zinc-800 hover:border-green-500 focus:border-green-500 px-3.5 py-2 rounded-md text-xs font-semibold text-zinc-800 dark:text-zinc-200 bg-zinc-50 dark:bg-zinc-900 outline-none"
+                />
+              </div>
             </div>
             <DialogFooter className="border-t border-zinc-100 dark:border-zinc-800 pt-3">
               <button
                 onClick={handleCallbackSave}
                 className="bg-green-600 text-white px-5 py-2 rounded-md text-xs font-bold hover:bg-green-700 w-full transition-all"
               >
-                Confirm Date & Save
+                Confirm Date &amp; Time
               </button>
             </DialogFooter>
           </DialogContent>
@@ -804,9 +839,31 @@ function DealPaymentsModal({ lead, open, onOpenChange, onSaved }) {
       });
       const data = await res.json();
       if (res.ok) {
+        if (data.purchaseCapiResult?.eventId && data.purchaseCapiResult?.value > 0) {
+          trackMetaEvent(
+            "Purchase",
+            {
+              value: data.purchaseCapiResult.value,
+              currency: "INR",
+              order_id: data.purchaseCapiResult.eventId,
+              content_name: lead.dailyOrders || restaurantName,
+              content_category: lead.planId || "crm_conversion",
+              content_ids: [lead.planId || "crm-deal"],
+              content_type: "product",
+            },
+            {
+              eventId: data.purchaseCapiResult.eventId,
+              sendCapi: false,
+            }
+          );
+        }
+        const capiMsg = data.purchaseCapiResult
+          ? data.purchaseCapiResult.success
+            ? ` • Meta Purchase ₹${data.purchaseCapiResult.value?.toLocaleString("en-IN")} INR sent ✓`
+            : ` • Meta CAPI failed: ${data.purchaseCapiResult.error?.message || "check token"}`
+          : "";
         toast.success(
-          `Updated! Total: ₹${numTotal.toLocaleString("en-IN")}, Recv: ₹${numReceived.toLocaleString("en-IN")}` +
-          (data.purchaseCapiResult?.success ? " • Meta Purchase sent ✓" : "")
+          `Updated! Total: ₹${numTotal.toLocaleString("en-IN")}, Recv: ₹${numReceived.toLocaleString("en-IN")}${capiMsg}`
         );
         onSaved();
         onOpenChange(false);
@@ -833,9 +890,9 @@ function DealPaymentsModal({ lead, open, onOpenChange, onSaved }) {
               <DialogTitle className="text-base font-black text-zinc-900 dark:text-white">
                 Deal &amp; Payment Ledger
               </DialogTitle>
-              <p className="text-xs text-zinc-500 font-medium">
+              <DialogDescription className="text-xs text-zinc-500 font-medium">
                 {lead.name} • <strong className="text-zinc-800 dark:text-zinc-200">{restaurantName}</strong> ({lead.phone})
-              </p>
+              </DialogDescription>
             </div>
           </div>
         </div>

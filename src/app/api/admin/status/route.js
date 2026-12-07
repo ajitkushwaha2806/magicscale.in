@@ -18,13 +18,13 @@ export async function POST(req) {
       return NextResponse.json({ success: false, message: "Missing required fields" }, { status: 400 });
     }
 
-    const validStatuses = ["NEW", "CONTACTED", "CALLBACK", "CALL_DONE", "QUALIFIED", "CONVERTED", "NOT_INTERESTED"];
+    const validStatuses = ["NEW", "CONTACTED", "CALLBACK", "RNR", "CALL_DONE", "QUALIFIED", "CONVERTED", "NOT_INTERESTED"];
     if (!validStatuses.includes(status)) {
       return NextResponse.json({ success: false, message: "Invalid status" }, { status: 400 });
     }
 
     let updateData = { status };
-    if (status === "CALLBACK" && callbackDate) {
+    if ((status === "CALLBACK" || status === "RNR") && callbackDate) {
       updateData.callbackDate = new Date(callbackDate);
     }
     if (status === "QUALIFIED") {

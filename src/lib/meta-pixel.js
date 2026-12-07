@@ -13,6 +13,16 @@ function getCookie(name) {
   return match ? decodeURIComponent(match[2]) : undefined;
 }
 
+const DEDUPE_WINDOW_MS = 3000;
+
+function getRecentEventsMap() {
+  if (typeof window === "undefined") return new Map();
+  if (!window.__metaRecentEvents) {
+    window.__metaRecentEvents = new Map();
+  }
+  return window.__metaRecentEvents;
+}
+
 /**
  * Fires a Meta Pixel event in the browser AND sends the matching
  * Conversions API (CAPI) event with the same eventId for deduplication.
@@ -23,6 +33,18 @@ export function trackMetaEvent(
   { eventId, userData = {}, sendCapi = true } = {}
 ) {
   if (typeof window === "undefined") return null;
+
+  // Prevent duplicate identical events from firing within the dedupe window
+  if (!eventId) {
+    const recentEvents = getRecentEventsMap();
+    const dedupeKey = `${eventName}:${window.location.pathname}:${customData?.content_name || ""}`;
+    const lastFired = recentEvents.get(dedupeKey);
+    const now = Date.now();
+    if (lastFired && now - lastFired < DEDUPE_WINDOW_MS) {
+      return null;
+    }
+    recentEvents.set(dedupeKey, now);
+  }
 
   const finalEventId = eventId || generateEventId(eventName.toLowerCase());
 
